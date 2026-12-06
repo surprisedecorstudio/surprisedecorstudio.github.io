@@ -5,10 +5,8 @@
 const WHATSAPP_NUMBER = "916350613846";
 
 /* ---------------------------------------------------------
-   PACKAGES – edit names, prices and items here.
-   Prices are starting-price placeholders; change to your real rates.
+   PACKAGES – name, price, photo and items for each package card.
    category: birthday | anniversary | couples | baby | haldi | pooja
-   image: optional photo, e.g. "images/birthday-1.webp" (shows the emoji if empty or missing)
    --------------------------------------------------------- */
 const PACKAGES = [
   // ── Birthday ──
