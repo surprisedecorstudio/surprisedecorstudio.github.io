@@ -61,7 +61,7 @@
   const pcount = (n) => (n === 1 && lang() === "en" ? "1 package" : T("pkg.count", "{n} packages").replace("{n}", n));
   const catName = (c) => (OCC.find((o) => o.id === c) || OCC[0]).name;
 
-  if (isDesk() && window.SDS_NAMES && window.I18N) { Object.assign(window.I18N.DICT.hi, window.SDS_NAMES.hi); Object.assign(window.I18N.DICT.gu, window.SDS_NAMES.gu); }
+  if (window.SDS_NAMES && window.I18N) { Object.assign(window.I18N.DICT.hi, window.SDS_NAMES.hi); Object.assign(window.I18N.DICT.gu, window.SDS_NAMES.gu); }
 
   /* ---------- Toast ---------- */
   let toastT;
@@ -149,8 +149,9 @@
   })();
 
   /* ---------- Home ---------- */
-  $("#stories").innerHTML = OCC.map((o) => `<li><a href="#ideas" class="story" data-cat="${o.id}">
-      <span class="ring"><img src="${thumb(o.cover)}" alt="" width="64" height="64" loading="lazy" /></span>
+  // story circles: "Everything" opens the photo feed, each occasion opens its own page (photos + packages + book)
+  $("#stories").innerHTML = OCC.map((o) => `<li><a href="${o.id === "all" ? "#ideas" : evHref(o.id)}" class="story" data-cat="${o.id}">
+      <span class="ring"><img src="${ROOT}images/stories/${o.cover.split("/").pop()}" alt="" width="64" height="64" /></span>
       <span class="story-name">${esc(o.name)}</span></a></li>`).join("");
   $("#stories").addEventListener("click", (e) => { const a = e.target.closest(".story"); if (a) { feedCat = a.dataset.cat; feedBuilt = false; } });
   const evMeta = (cat) => { const n = PACKAGES.filter((p) => p.category === cat).length, f = minIn(cat); return `<span class="ev-count">${pcount(n)}</span>` + (f ? ` · ${T("from", "from")} ${rupees(f)}` : ` · ${T("Price on request", "Price on request")}`); };
@@ -180,7 +181,7 @@
           <div class="ev-btns">
             <button type="button" class="btn btn-ink" id="evToPk">See packages</button>
             <a class="btn btn-wa" target="_blank" rel="noopener" href="${wa(ask)}">Ask on WhatsApp</a>
-            ${NP_PRESET[cat] ? `<button type="button" class="btn btn-glass desk-only" data-open="name" data-msg="${NP_PRESET[cat]}">💡 See your name in lights</button>` : ""}
+            ${NP_PRESET[cat] ? `<button type="button" class="btn btn-glass" data-open="name" data-msg="${NP_PRESET[cat]}">💡 See your name in lights</button>` : ""}
           </div>
         </div>
         <div class="ev-pics" aria-hidden="true">${pics.map((s, i) => `<img src="${i ? thumb(s) : full(s)}" alt="" ${i ? 'loading="lazy"' : ""} />`).join("")}</div>
@@ -225,8 +226,15 @@
   const feed = $("#feed");
   let feedCat = "all", feedBuilt = false, feedItems = [], feedShown = 0;
   const BATCH = 12;
-  $("#feedChips").innerHTML = OCC.map((o) => `<button type="button" class="fchip" data-cat="${o.id}">${o.icon} ${esc(o.name)}</button>`).join("");
-  $("#feedChips").addEventListener("click", (e) => { const b = e.target.closest(".fchip"); if (!b) return; feedCat = b.dataset.cat; feedBuilt = false; ensureFeed(); });
+  $("#feedChips").innerHTML = `<button type="button" class="fchip colour-toggle" aria-expanded="false" aria-controls="colourChips">🎨 <span>Colours</span></button>` +
+    OCC.map((o) => `<button type="button" class="fchip" data-cat="${o.id}">${o.icon} ${esc(o.name)}</button>`).join("");
+  $("#feedChips").addEventListener("click", (e) => {
+    const b = e.target.closest(".fchip"); if (!b) return;
+    if (b.classList.contains("colour-toggle")) { // phones: the colour row opens under the chips
+      const open = document.body.classList.toggle("colours-open"); b.setAttribute("aria-expanded", String(open)); return;
+    }
+    feedCat = b.dataset.cat; feedBuilt = false; ensureFeed();
+  });
   function ideaHTML(g, i) {
     const from = minIn(g.cat);
     return `<article class="idea" id="photo-${photoId(g.src)}" aria-label="${esc(g.title)}">
@@ -694,6 +702,7 @@
   $("#colourChips").addEventListener("click", (e) => {
     const b = e.target.closest(".cchip"); if (!b) return;
     feedColour = b.dataset.colour; $$("#colourChips .cchip").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $(".colour-toggle").classList.toggle("on", feedColour !== "all");
     feedBuilt = false; ensureFeed(); track("colour_filter", { colour: feedColour });
   });
 
