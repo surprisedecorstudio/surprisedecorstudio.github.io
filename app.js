@@ -122,8 +122,15 @@
     }
     if (!sheet.hidden) hideSheet();
     $("#occMenuWrap").open = false;
+    // phones: an occasion opens the full-screen reel feed for that occasion (the Instagram feel the client likes);
+    // the address stays the occasion's own page, so Google still sees /birthday/, /gu/birthday/ …
+    if (base === "event" && !isDesk() && GALLERY.some((g) => g.cat === arg)) {
+      if (feedCat !== arg) { feedCat = arg; feedBuilt = false; }
+      base = "ideas"; arg = undefined;
+    }
     if (base === "event") { if (!renderEvent(arg)) { history.replaceState(null, "", "#home"); return route(); } current = ""; }
     show(base);
+    if (base === "ideas" && !arg) ensureFeed();
     if (base === "packages" && arg && PCATS.some((c) => c[0] === arg)) { pcat = arg; syncPkgChips(); drawPackages(); }
     if (base === "ideas" && arg) focusPhoto(arg);
     if (base === "book" && arg) { const p = bySlug(arg); if (p) { $("#pkgSelect").value = p.name; saveDraft(); drawSummary(); } }
