@@ -706,16 +706,49 @@
     feedBuilt = false; ensureFeed(); track("colour_filter", { colour: feedColour });
   });
 
-  /* ---------- Install (PWA) ---------- */
+  /* ---------- Install (add to home screen) ----------
+     Android Chrome: one tap (the browser's own install prompt).
+     iPhone: Apple lets no website add itself, so we show the exact steps for the browser being used. */
   let deferred = null;
+  const UA = navigator.userAgent;
   const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const ios = /iphone|ipad|ipod/i.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const android = /android/i.test(UA);
+  const inApp = /Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|LinkedInApp|Twitter|; wv\)/i.test(UA);
+  const iosBrowser = /CriOS/i.test(UA) ? "chrome" : /FxiOS/i.test(UA) ? "firefox" : /EdgiOS/i.test(UA) ? "edge" : "safari";
+  const SHARE_ICON = `<svg class="ios-share" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M6 11H5v10h14V11h-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const step = (n, html) => `<li><b>${n}</b><span>${html}</span></li>`;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; $("#installBtn").hidden = false; });
-  if (ios && !standalone) $("#installBtn").hidden = false;
-  $("#installBtn").addEventListener("click", async () => {
-    if (deferred) { deferred.prompt(); await deferred.userChoice; deferred = null; $("#installBtn").hidden = true; return; }
+  window.addEventListener("appinstalled", () => { $("#installBtn").hidden = true; toast(T("install.done", "Added to your home screen")); });
+  if (!standalone && (ios || (android && inApp))) $("#installBtn").hidden = false;
+  function installHelp() {
+    let steps, where;
+    if (inApp) {
+      where = T("in.inapp", "This page is open inside another app, which can't add it to your home screen. Open it in your phone's browser first:");
+      steps = [step(1, T("in.inapp1", "Tap <strong>⋯</strong> at the top right.")), step(2, ios ? T("in.inapp2i", "Choose <strong>Open in browser</strong> (or <strong>Open in Safari</strong>).") : T("in.inapp2a", "Choose <strong>Open in Chrome</strong> (or <strong>Open in browser</strong>).")), step(3, T("in.inapp3", "Then tap <strong>Install</strong> again."))];
+    } else if (ios && iosBrowser === "safari") {
+      where = T("in.ios", "On iPhone, Apple only allows this from the Share menu. It takes 3 taps:");
+      steps = [step(1, T("in.safari1", "Tap <strong>Share</strong> {icon} at the bottom of the screen.").replace("{icon}", SHARE_ICON)), step(2, T("in.safari2", "Scroll down and tap <strong>Add to Home Screen</strong>.")), step(3, T("in.add", "Tap <strong>Add</strong>. Surprise Decor opens like an app."))];
+    } else if (ios) {
+      where = T("in.ios", "On iPhone, Apple only allows this from the Share menu. It takes 3 taps:");
+      steps = [step(1, T("in.chrome1", "Tap <strong>Share</strong> {icon} in the address bar at the top right.").replace("{icon}", SHARE_ICON)), step(2, T("in.chrome2", "Tap <strong>Add to Home Screen</strong>. If you don't see it, scroll down or tap <strong>More</strong>.")), step(3, T("in.add", "Tap <strong>Add</strong>. Surprise Decor opens like an app."))];
+    } else {
+      where = T("in.android", "Add it from your browser's menu:");
+      steps = [step(1, T("in.android1", "Tap the menu <strong>⋮</strong> at the top right.")), step(2, T("in.android2", "Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.")), step(3, T("in.android3", "Tap <strong>Install</strong>."))];
+    }
+    const note = ios && !inApp && iosBrowser !== "safari" ? `<p class="muted small">${T("in.update", "If you don't see <strong>Add to Home Screen</strong>, your iPhone needs an update, or open this page in Safari.")}</p>` : "";
     showSheet(`<h2 id="sheetTitle">Add to your home screen</h2>
-      <ol class="howto install-steps"><li><b>1</b><span>Tap the <strong>Share</strong> button in Safari.</span></li><li><b>2</b><span>Choose <strong>Add to Home Screen</strong>.</span></li><li><b>3</b><span>Tap <strong>Add</strong>. Surprise Decor opens like an app.</span></li></ol>`, "install");
+      <p class="muted">${where}</p>
+      <ol class="howto install-steps">${steps.join("")}</ol>${note}
+      <button type="button" class="btn btn-line btn-block" id="copyLink">Copy website link</button>`, "install");
+    $("#copyLink").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(BASE_URL); toast(T("share.copied", "Link copied")); } catch (e) { toast(BASE_URL); }
+    });
+    track("install_help", { ios, inApp, browser: ios ? iosBrowser : android ? "android" : "other" });
+  }
+  $("#installBtn").addEventListener("click", async () => {
+    if (deferred) { deferred.prompt(); const c = await deferred.userChoice; deferred = null; if (c.outcome === "accepted") $("#installBtn").hidden = true; return; }
+    installHelp();
   });
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register(ROOT + "sw.js", { scope: ROOT || "./" }).catch(() => {});
 

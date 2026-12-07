@@ -577,3 +577,8 @@ html[lang="hi"] h1, html[lang="gu"] h1 { line-height: 1.3; }
 @media (min-width: 1024px) { .colour-toggle { display: none; } }
 /* the language menu uses the phone's own font, so no extra Hindi/Gujarati font is downloaded just for "हिं" and "ગુ" */
 #langSelect, #langSelect option { font-family: system-ui, "Segoe UI", sans-serif; }
+.install-steps .ios-share { vertical-align: -5px; color: #0a84ff; }
+.install-steps + .muted { margin-top: 0.6rem; }
+#copyLink { margin-top: 1rem; }
+.install-steps span { color: var(--ink); line-height: 1.45; }
+.install-steps strong { display: inline; }
