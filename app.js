@@ -12,7 +12,11 @@
   const rupees = (n) => "₹" + n.toLocaleString("en-IN");
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const slug = (s) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const thumb = (src) => src.replace("images/", "images/thumbs/");
+  const PAGE_TITLE = document.title; // each real page keeps its own title (in its own language)
+  const START_EVENT = (document.documentElement.dataset.start || "").split("/")[1] || "";
+  const ROOT = document.documentElement.dataset.root || ""; // "../" or "../../" on /hi/, /birthday/, /gu/birthday/ …
+  const full = (src) => ROOT + src;
+  const thumb = (src) => ROOT + src.replace("images/", "images/thumbs/");
   const photoId = (src) => src.split("/").pop().replace(/\.\w+$/, "");
   const store = {
     get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -20,7 +24,7 @@
   };
   const track = (name, params) => { try { (window.dataLayer = window.dataLayer || []).push(Object.assign({ event: name }, params || {})); if (window.gtag) window.gtag("event", name, params || {}); } catch (e) { /* optional */ } };
   const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* not supported */ } };
-  const BASE_URL = location.href.split("#")[0];
+  const BASE_URL = new URL(ROOT || "./", location.href).href; // the home page address, for share links
   const GENERAL = "Hi Surprise Decor Studio! I'd like to book a decoration. Please share details.";
 
   PACKAGES.forEach((p) => { p.slug = slug(p.name); });
@@ -48,9 +52,16 @@
     { id: "pooja", name: "Navratri & Ganpati", icon: "🪔", cover: "images/pooja-213.webp", line: "Mata ki chowki, mandap and floral darbar", col: "#e8590c", dark: "#a33c06" },
     { id: "custom", name: "Office & corporate", icon: "🏢", cover: "images/birthday-126.webp", line: "Your company name and colours, at your office or banquet", col: "#10343b", dark: "#10343b" },
   ];
+  const EV_PATH = { birthday: "birthday", anniversary: "anniversary", couples: "proposal-room", baby: "baby-naming", haldi: "haldi-mehndi", pooja: "navratri-ganpati", custom: "office" };
+  const langDir = () => { const l = document.documentElement.dataset.lang; return l === "hi" || l === "gu" ? l + "/" : ""; };
+  // on the real pages (built for Google) each occasion has its own address; elsewhere fall back to #event/…
+  const evHref = (id) => (document.documentElement.dataset.start !== undefined ? ROOT + langDir() + EV_PATH[id] + "/" : "#event/" + id);
+  const homeHref = () => (document.documentElement.dataset.start !== undefined ? ROOT + langDir() : "#home");
   const isDesk = () => window.matchMedia("(min-width: 1024px)").matches;
   const pcount = (n) => (n === 1 && lang() === "en" ? "1 package" : T("pkg.count", "{n} packages").replace("{n}", n));
   const catName = (c) => (OCC.find((o) => o.id === c) || OCC[0]).name;
+
+  if (isDesk() && window.SDS_NAMES && window.I18N) { Object.assign(window.I18N.DICT.hi, window.SDS_NAMES.hi); Object.assign(window.I18N.DICT.gu, window.SDS_NAMES.gu); }
 
   /* ---------- Toast ---------- */
   let toastT;
@@ -93,7 +104,7 @@
     TABS.forEach((t) => { $("#tab-" + t).hidden = t !== tab; });
     $$(".tabbar a, .top-nav a").forEach((a) => { if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     document.body.dataset.tab = tab;
-    if (tab !== "event") document.title = "Surprise Decor Studio | Decoration ideas & booking, Ahmedabad";
+    if (tab !== "event") document.title = PAGE_TITLE;
     current = tab;
     window.scrollTo(0, 0);
     if (tab === "ideas") ensureFeed();
@@ -102,7 +113,7 @@
   // links from the old single-page main site (#gallery, #faq …) open the closest page here
   const ALIAS = { gallery: "ideas", contact: "book", services: "home", how: "home", why: "home", faq: "home", reels: "home", areas: "home", testimonials: "home", addons: "packages" };
   function route() {
-    let [base, arg] = (location.hash || "#home").slice(1).split("/");
+    let [base, arg] = (location.hash || "#" + (document.documentElement.dataset.start || "home")).slice(1).split("/");
     if (ALIAS[base]) base = ALIAS[base];
     if (base === "package" || base === "reel") {
       if (!current) show(base === "package" ? "packages" : "home");
@@ -131,8 +142,8 @@
       const a = s.from[0] * 100 + s.from[1], b = s.to[0] * 100 + s.to[1];
       return a <= b ? md >= a && md <= b : md >= a || md <= b;
     });
+    const el = $("#season"); el.hidden = true;
     if (!on || !SEASON_TEXT[on.key]) return;
-    const el = $("#season");
     el.innerHTML = `<span>${SEASON_TEXT[on.key]}</span> <a href="#book">Book your date early</a>`;
     el.hidden = false;
   })();
@@ -144,12 +155,13 @@
   $("#stories").addEventListener("click", (e) => { const a = e.target.closest(".story"); if (a) { feedCat = a.dataset.cat; feedBuilt = false; } });
   const evMeta = (cat) => { const n = PACKAGES.filter((p) => p.category === cat).length, f = minIn(cat); return `<span class="ev-count">${pcount(n)}</span>` + (f ? ` · ${T("from", "from")} ${rupees(f)}` : ` · ${T("Price on request", "Price on request")}`); };
   function drawTiles() {
-    $("#occTiles").innerHTML = EVENTS.map((e) => `<li style="--occ: ${e.col}; --occ-dark: ${e.dark}"><a class="occ-tile" href="#event/${e.id}">
+    $("#occTiles").innerHTML = EVENTS.map((e) => `<li style="--occ: ${e.col}; --occ-dark: ${e.dark}"><a class="occ-tile" href="${evHref(e.id)}">
         <img src="${thumb(e.cover)}" alt="" loading="lazy" width="440" height="550" />
         <span class="occ-info"><span class="occ-name">${e.icon} ${esc(e.name)}</span><span class="occ-line">${esc(e.line)}</span><span class="occ-meta">${evMeta(e.id)}</span></span></a></li>`).join("");
-    $("#occMenu").innerHTML = EVENTS.map((e) => `<li><a href="#event/${e.id}" style="--occ: ${e.col}"><span aria-hidden="true">${e.icon}</span> ${esc(e.name)}</a></li>`).join("");
+    $("#occMenu").innerHTML = EVENTS.map((e) => `<li><a href="${evHref(e.id)}" style="--occ: ${e.col}"><span aria-hidden="true">${e.icon}</span> ${esc(e.name)}</a></li>`).join("");
     refresh($("#occTiles")); refresh($("#occMenu"));
   }
+  const NP_PRESET = { birthday: "Happy Birthday", anniversary: "Happy Anniversary", couples: "Will You Marry Me?", baby: "Welcome Baby" };
   function renderEvent(cat) {
     const e = EVENTS.find((x) => x.id === cat);
     if (!e) return false;
@@ -158,7 +170,7 @@
     const pics = [e.cover].concat(photos.map((g) => g.src).filter((s) => s !== e.cover)).slice(0, 3);
     const ask = `Hi Surprise Decor Studio! I'm planning a ${e.name} decoration. Please share ideas and prices.`;
     $("#eventBody").innerHTML = `
-      <nav class="crumbs" aria-label="Breadcrumb"><a href="#home">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">${esc(e.name)}</span></nav>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="${homeHref()}">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">${esc(e.name)}</span></nav>
       <div class="ev-banner" style="--occ: ${e.col}; --occ-dark: ${e.dark}">
         <div class="ev-text">
           <p class="ev-icon" aria-hidden="true">${e.icon}</p>
@@ -168,9 +180,10 @@
           <div class="ev-btns">
             <button type="button" class="btn btn-ink" id="evToPk">See packages</button>
             <a class="btn btn-wa" target="_blank" rel="noopener" href="${wa(ask)}">Ask on WhatsApp</a>
+            ${NP_PRESET[cat] ? `<button type="button" class="btn btn-glass desk-only" data-open="name" data-msg="${NP_PRESET[cat]}">💡 See your name in lights</button>` : ""}
           </div>
         </div>
-        <div class="ev-pics" aria-hidden="true">${pics.map((s, i) => `<img src="${i ? thumb(s) : s}" alt="" ${i ? 'loading="lazy"' : ""} />`).join("")}</div>
+        <div class="ev-pics" aria-hidden="true">${pics.map((s, i) => `<img src="${i ? thumb(s) : full(s)}" alt="" ${i ? 'loading="lazy"' : ""} />`).join("")}</div>
       </div>
       <h2 class="ev-h" id="evPk">Packages</h2>
       <ul class="ev-cards">${pk.map((p) => `<li><a class="ev-card" href="#package/${p.slug}">
@@ -182,11 +195,11 @@
       <ul class="ev-photos">${photos.slice(0, 12).map((g) => `<li><a href="#ideas/${photoId(g.src)}"><img src="${thumb(g.src)}" alt="${esc(g.title)}" loading="lazy" width="440" height="550" /></a></li>`).join("")}</ul>
       ${photos.length > 12 ? `<p class="center"><button type="button" class="btn btn-line" id="evAll">${T("See all {n} photos", "See all {n} photos").replace("{n}", photos.length)}</button></p>` : ""}` : ""}
       <h2 class="ev-h">Other occasions</h2>
-      <ul class="ev-others">${EVENTS.filter((x) => x.id !== cat).map((x) => `<li style="--occ: ${x.col}"><a href="#event/${x.id}"><span aria-hidden="true">${x.icon}</span> ${esc(x.name)}</a></li>`).join("")}</ul>`;
+      <ul class="ev-others">${EVENTS.filter((x) => x.id !== cat).map((x) => `<li style="--occ: ${x.col}"><a href="${evHref(x.id)}"><span aria-hidden="true">${x.icon}</span> ${esc(x.name)}</a></li>`).join("")}</ul>`;
     $("#evToPk").addEventListener("click", () => $("#evPk").scrollIntoView({ behavior: "smooth", block: "start" }));
     const all = $("#evAll"); if (all) all.addEventListener("click", () => { feedCat = cat; feedBuilt = false; go("#ideas"); });
     refresh($("#eventBody"));
-    document.title = T(e.name, e.name) + " | Surprise Decor Studio Ahmedabad";
+    document.title = cat === START_EVENT ? PAGE_TITLE : T(e.name, e.name) + " | Surprise Decor Studio Ahmedabad";
     track("event_view", { cat });
     return true;
   }
@@ -199,7 +212,7 @@
     $("#recentRow").innerHTML = recent.map((s) => mini(bySlug(s))).join("");
     refresh($("#recentRow"));
   }
-  const REEL_COVERS = Object.fromEntries(REELS.map((id) => [id, `images/reels/${id}.webp`])); // covers saved from the studio's own Instagram reels
+  const REEL_COVERS = Object.fromEntries(REELS.map((id) => [id, `${ROOT}images/reels/${id}.webp`])); // covers saved from the studio's own Instagram reels
   $("#reelRow").innerHTML = REELS.map((id, i) => `<li><a class="reel" href="#reel/${id}" aria-label="Watch reel ${i + 1}">
       ${REEL_COVERS[id] ? `<img src="${REEL_COVERS[id]}" alt="" loading="lazy" width="320" height="568" />` : ""}
       <span class="reel-play" aria-hidden="true">▶</span></a></li>`).join("");
@@ -217,7 +230,7 @@
   function ideaHTML(g, i) {
     const from = minIn(g.cat);
     return `<article class="idea" id="photo-${photoId(g.src)}" aria-label="${esc(g.title)}">
-      <img src="${g.src}" alt="${esc(g.title)}" ${i < 2 ? "" : 'loading="lazy"'} />
+      <img src="${full(g.src)}" alt="${esc(g.title)}" ${i < 2 ? "" : 'loading="lazy"'} />
       <div class="idea-shade"></div>
       <div class="idea-info">
         <span class="idea-cat">${esc(catName(g.cat))}</span>
@@ -241,7 +254,7 @@
     feedShown += next.length;
     feed.insertAdjacentHTML("beforeend", feedShown < feedItems.length
       ? `<div class="feed-end" aria-hidden="true"></div>`
-      : `<div class="feed-done"><p>That's all for now.</p><a class="btn btn-wa" target="_blank" rel="noopener" href="https://www.instagram.com/surprise_decor_studio_amd/">See more on Instagram</a></div>`);
+      : `<div class="feed-done"><p>${feedItems.length ? "That's all for now." : "No photos in this colour yet. Try another colour."}</p><a class="btn btn-wa" target="_blank" rel="noopener" href="https://www.instagram.com/surprise_decor_studio_amd/">See more on Instagram</a></div>`);
     refresh(feed);
     const end = $(".feed-end", feed);
     if (end && io) io.observe(end);
@@ -249,7 +262,7 @@
   function ensureFeed() {
     $$("#feedChips .fchip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cat === feedCat)));
     if (!feedBuilt) {
-      feedItems = GALLERY.filter((g) => feedCat === "all" || g.cat === feedCat);
+      feedItems = GALLERY.filter((g) => (feedCat === "all" || g.cat === feedCat) && matchesColour(g));
       feedShown = 0; feed.innerHTML = ""; feed.scrollTop = 0;
       if (io) io.disconnect();
       more();
@@ -317,7 +330,7 @@
     const b = BUDGETS.find((x) => x[0] === budget);
     let list = PACKAGES.filter((p) => (pcat === "all" || p.category === pcat)
       && (budget === "any" || (p.price && p.price >= b[2] && p.price <= b[3]))
-      && (!query || (p.name + " " + p.label + " " + p.items.join(" ") + " " + catName(p.category)).toLowerCase().includes(query)));
+      && (!query || (p.name + " " + T(p.name, p.name) + " " + p.label + " " + p.items.join(" ") + " " + catName(p.category)).toLowerCase().includes(query)));
     if (sort !== "rec") list = list.slice().sort((a, c) => (!a.price) - (!c.price) || (a.price - c.price) * (sort === "low" ? 1 : -1)); // "on request" always last
     $("#plist").innerHTML = list.length ? list.map((p) => `<li><a class="prow" href="#package/${p.slug}">
       <img src="${thumb(photoFor(p))}" alt="" loading="lazy" width="440" height="440" />
@@ -390,7 +403,7 @@
       : `Hi Surprise Decor Studio! I'd like a quote for "${p.name}". Please share details.`;
     showSheet(`
       <div class="carousel" tabindex="0" aria-label="Photos">
-        ${pics.map((g, i) => `<img src="${i ? thumb(g.src) : g.src}" alt="${esc(g.title)}" ${i ? 'loading="lazy"' : ""} />`).join("")}
+        ${pics.map((g, i) => `<img src="${i ? thumb(g.src) : full(g.src)}" alt="${esc(g.title)}" ${i ? 'loading="lazy"' : ""} />`).join("")}
       </div>
       <p class="car-count" aria-hidden="true"><span id="carNow">1</span> / ${pics.length}</p>
       <p class="prow-kind">${esc(p.label)}${p.badge ? ` <span class="tag">${esc(p.badge)}</span>` : ""}</p>
@@ -438,8 +451,8 @@
   function buildPkgSelect() {
     const sel = $("#pkgSelect"), keep = sel.value;
     sel.innerHTML = `<option value="">${T("Select occasion", "Select occasion")}</option>` +
-      OCC.slice(1).map((o) => `<optgroup label="${esc(T(o.name, o.name))}">${PACKAGES.filter((p) => p.category === o.id).map((p) => `<option value="${esc(p.name)}">${esc(p.name)}${p.price ? " – " + rupees(p.price) : ""}</option>`).join("")}</optgroup>`).join("") +
-      `<optgroup label="${T("Other", "Other")}"><option value="Office & Corporate Celebration">Office & Corporate Celebration</option><option value="Something else">${T("Something else / my own idea", "Something else / my own idea")}</option></optgroup>`;
+      OCC.slice(1).map((o) => `<optgroup label="${esc(T(o.name, o.name))}">${PACKAGES.filter((p) => p.category === o.id).map((p) => `<option value="${esc(p.name)}">${esc(T(p.name, p.name))}${p.price ? " – " + rupees(p.price) : ""}</option>`).join("")}</optgroup>`).join("") +
+      `<optgroup label="${T("Other", "Other")}"><option value="Office & Corporate Celebration">${esc(T("Office & Corporate Celebration", "Office & Corporate Celebration"))}</option><option value="Something else">${T("Something else / my own idea", "Something else / my own idea")}</option></optgroup>`;
     sel.value = keep;
   }
   function buildDateChips() {
@@ -548,6 +561,142 @@
   });
   $("#sentEdit").addEventListener("click", () => { $("#sentPanel").hidden = true; form.hidden = false; form.elements.pkg.focus(); });
 
+  /* ---------- Laptop extras: plan-my-surprise quiz, name in lights, colour filter ---------- */
+  const QUIZ_OCC = [
+    { id: "birthday", label: "🎂 Birthday", match: (p) => p.category === "birthday" && p.label !== "Kids Birthday" },
+    { id: "kids", label: "🧸 Kids birthday", match: (p) => p.label === "Kids Birthday" || p.label === "Birthday" },
+    { id: "anniversary", label: "💞 Anniversary", match: (p) => p.category === "anniversary" || p.label === "Romantic Room" },
+    { id: "proposal", label: "💍 Proposal", match: (p) => p.label === "Proposal" || p.label === "Romantic Room" },
+    { id: "room", label: "🌹 Romantic room", match: (p) => p.label === "Romantic Room" || p.label === "Proposal" },
+    { id: "bride", label: "👰 Bride to be", match: (p) => p.label === "Bride To Be" },
+    { id: "baby", label: "👶 Baby shower / welcome", match: (p) => p.label === "Baby Shower" || p.label === "Welcome Baby" },
+    { id: "naming", label: "🎀 Naming ceremony", match: (p) => p.label === "Naming Ceremony" || p.label === "Welcome Baby" },
+    { id: "haldi", label: "💛 Haldi / Mehndi", match: (p) => p.category === "haldi" },
+    { id: "pooja", label: "🪔 Navratri / Ganpati", match: (p) => p.category === "pooja" },
+    { id: "office", label: "🏢 Office / corporate", match: (p) => p.category === "custom" },
+  ];
+  const QUIZ_WHO = ["❤️ Partner", "🧒 Child", "👪 Parents", "🤝 Friend", "🎉 Family / group", "🏢 Team / company"];
+  const QUIZ_BUDGET = [{ id: "0-1999", label: "Under ₹2,000" }, { id: "2000-3999", label: "₹2,000 – ₹3,999" }, { id: "4000-6999", label: "₹4,000 – ₹6,999" }, { id: "any", label: "Not sure yet" }];
+  const QUIZ_PLACE = ["🏠 Home", "🏨 Hotel room", "☕ Café / restaurant", "🏢 Office", "🏛️ Banquet hall", "🌳 Society / outdoor"];
+  const QUIZ_STEPS = [
+    { key: "occasion", q: "What are we celebrating?", opts: QUIZ_OCC.map((o) => ({ id: o.id, label: o.label })) },
+    { key: "who", q: "Who is the surprise for?", opts: QUIZ_WHO.map((w) => ({ id: w, label: w })) },
+    { key: "budget", q: "What's your budget?", opts: QUIZ_BUDGET },
+    { key: "place", q: "Where should we set it up?", opts: QUIZ_PLACE.map((p) => ({ id: p, label: p })) },
+  ];
+  const strip = (s) => s.replace(/^\S+\s/, "");
+  let qStep = 0, qAns = {};
+  function quizAnswers() {
+    const occ = QUIZ_OCC.find((o) => o.id === qAns.occasion), bud = QUIZ_BUDGET.find((b) => b.id === qAns.budget);
+    return `Occasion: ${occ ? strip(occ.label) : "-"}\nFor: ${strip(qAns.who || "-")}\nBudget: ${bud ? bud.label : "-"}\nPlace: ${strip(qAns.place || "-")}`;
+  }
+  function quizPicks() {
+    const pool = PACKAGES.filter(QUIZ_OCC.find((o) => o.id === qAns.occasion).match);
+    if (qAns.budget === "any") return pool.slice(0, 3);
+    const [min, max] = qAns.budget.split("-").map(Number);
+    const dist = (p) => (!p.price ? 1e6 : p.price < min ? min - p.price : p.price > max ? p.price - max : 0);
+    return pool.slice().sort((x, y) => dist(x) - dist(y)).slice(0, 3);
+  }
+  function drawQuiz() {
+    const box = $("#quizBox"); if (!box) return;
+    if (qStep < QUIZ_STEPS.length) {
+      const s = QUIZ_STEPS[qStep];
+      box.innerHTML = `<p class="q-count">${T("pl.step", "Step {n} of 4").replace("{n}", qStep + 1)}</p>
+        <div class="q-bar" aria-hidden="true">${QUIZ_STEPS.map((_, i) => `<i class="${i <= qStep ? "on" : ""}"></i>`).join("")}</div>
+        <h3 class="q-q" tabindex="-1">${s.q}</h3>
+        <div class="q-opts" role="group" aria-label="${s.q}">${s.opts.map((o) => `<button type="button" class="chip q-opt" data-v="${esc(o.id)}" aria-pressed="${qAns[s.key] === o.id}">${o.label}</button>`).join("")}</div>
+        ${qStep ? `<button type="button" class="btn btn-line btn-small q-back">← <span>Back</span></button>` : ""}`;
+    } else {
+      const picks = quizPicks();
+      const occ = QUIZ_OCC.find((o) => o.id === qAns.occasion);
+      const all = `Hi Surprise Decor Studio! I used the planner on your website.\n\n${quizAnswers()}\n\nPlease suggest a setup and share the price.`;
+      box.innerHTML = `<div class="q-bar" aria-hidden="true">${QUIZ_STEPS.map(() => `<i class="on"></i>`).join("")}</div>
+        <h3 class="q-q" tabindex="-1"><span>Our picks for you</span> · <span>${occ.label}</span></h3>
+        <ul class="q-picks">${picks.map((p) => {
+          const msg = `Hi Surprise Decor Studio! I used the planner on your website.\n\nI like the "${p.name}" package${p.price ? ` (starting ${rupees(p.price)})` : ""}.\n${quizAnswers()}\n\nPlease share details & availability.`;
+          return `<li class="q-pick"><a href="#package/${p.slug}" class="q-pick-link"><img src="${thumb(photoFor(p))}" alt="" loading="lazy" width="440" height="440" />
+            <span class="prow-name">${esc(p.name)}</span><span class="prow-price">${priceHTML(p)}</span></a>
+            <a class="btn btn-wa btn-small" target="_blank" rel="noopener" href="${wa(msg)}">Book on WhatsApp</a></li>`;
+        }).join("") || `<li class="none">No package fits yet — send us your answers for a custom quote.</li>`}</ul>
+        <div class="q-end"><a class="btn btn-wa" target="_blank" rel="noopener" href="${wa(all)}">Send my answers on WhatsApp</a>
+        <button type="button" class="btn btn-line q-restart">↺ <span>Start again</span></button></div>`;
+      track("planner_result", { occasion: qAns.occasion, budget: qAns.budget });
+    }
+    refresh(box);
+    const h = $(".q-q", box); if (h) h.focus({ preventScroll: true });
+  }
+  const THEMES = {
+    "Pink & Gold": ["#ff7eb3", "#f5b942", "#fff3f8", "#ff4d8d"],
+    "Royal Blue & Gold": ["#1e3a8a", "#f5b942", "#ffffff", "#3b82f6"],
+    "Red & White": ["#e11d48", "#ffffff", "#fecdd3", "#be123c"],
+    "Pastel": ["#c9a7ff", "#a5f3fc", "#fbcfe8", "#fde68a"],
+    "Black & Gold": ["#1f1f1f", "#f5b942", "#d4af37", "#3a3a3a"],
+  };
+  const NP_MSGS = ["Happy Birthday", "Happy Anniversary", "Will You Marry Me?", "Welcome Baby", "Bride To Be", "Congratulations"];
+  let npTheme = "Pink & Gold";
+  function drawName() {
+    const stage = $("#npStage"); if (!stage) return;
+    const name = $("#npName").value.trim(), msg = $("#npMsg").value;
+    THEMES[npTheme].forEach((c, i) => stage.style.setProperty(`--b${i + 1}`, c));
+    $("#npLine").textContent = msg;
+    $("#npNameOut").textContent = (name || T("np.yourname", "Your Name")).slice(0, 18);
+    $$("#npThemes .chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.theme === npTheme)));
+    $("#npSend").href = wa(`Hi Surprise Decor Studio! I made a preview on your website:\n\nText: ${`${msg} ${name}`.trim()}\nTheme: ${npTheme}\n\nCan you make a setup like this? Please share price & availability.`);
+  }
+  function openTool(kind, preset) {
+    if (kind === "quiz") {
+      qStep = 0; qAns = {};
+      showSheet(`<h2 id="sheetTitle">Plan my surprise</h2><p class="muted">4 quick questions. We'll suggest packages that fit.</p><div id="quizBox" class="quiz"></div>`, "quiz");
+      drawQuiz(); track("planner_open");
+    } else if (kind === "name") {
+      showSheet(`<div class="np">
+        <div class="np-controls">
+          <h2 id="sheetTitle">See your name in lights</h2>
+          <p class="muted">Type a name and pick colours to imagine your backdrop. Our team then designs the real setup for you.</p>
+          <label class="np-field">Name<input type="text" id="npName" maxlength="18" placeholder="e.g. Priya" autocomplete="off" /></label>
+          <label class="np-field">Message<select id="npMsg">${NP_MSGS.map((m) => `<option value="${m}" ${m === preset ? "selected" : ""}>${esc(T(m, m))}</option>`).join("")}</select></label>
+          <p class="flabel">Colours</p>
+          <div class="chips" id="npThemes">${Object.keys(THEMES).map((t) => `<button type="button" class="chip" data-theme="${t}"><i style="--c:${THEMES[t][0]}"></i><i style="--c:${THEMES[t][1]}"></i> ${t}</button>`).join("")}</div>
+          <a id="npSend" class="btn btn-wa" target="_blank" rel="noopener" href="#">Send this design on WhatsApp</a>
+        </div>
+        <div class="np-stage-wrap">
+          <div class="np-stage" id="npStage" aria-live="polite">
+            <div class="np-balloons" aria-hidden="true">${"<i></i>".repeat(12)}</div>
+            <div class="np-text"><span class="np-line" id="npLine">Happy Birthday</span><strong class="np-name" id="npNameOut">Your Name</strong></div>
+          </div>
+          <p class="muted small center">Preview only — your real setup is designed and handmade by our team.</p>
+        </div></div>`, "name");
+      drawName(); track("name_preview_open");
+    }
+  }
+  document.addEventListener("click", (e) => {
+    const o = e.target.closest("[data-open]"); if (o) { e.preventDefault(); openTool(o.dataset.open, o.dataset.msg); return; }
+    if (!sheet.contains(e.target)) return;
+    const opt = e.target.closest(".q-opt");
+    if (opt) { qAns[QUIZ_STEPS[qStep].key] = opt.dataset.v; qStep++; track("planner_answer", { step: qStep }); drawQuiz(); return; }
+    if (e.target.closest(".q-back")) { qStep--; drawQuiz(); return; }
+    if (e.target.closest(".q-restart")) { qStep = 0; qAns = {}; drawQuiz(); return; }
+    const th = e.target.closest("#npThemes .chip"); if (th) { npTheme = th.dataset.theme; drawName(); }
+  });
+  document.addEventListener("input", (e) => { if (e.target.id === "npName") drawName(); });
+  document.addEventListener("change", (e) => { if (e.target.id === "npMsg") drawName(); });
+
+  // colour filter for the photo grid (laptop); matched on words in each photo's title
+  const COLOURS = [
+    ["all", "All colours", ""], ["pink", "Pink", "#ff7eb3", ["pink"]], ["gold", "Gold", "#e0b14a", ["gold"]], ["red", "Red", "#e11d48", ["red "]],
+    ["blue", "Blue", "#2f6fd6", ["blue"]], ["white", "White & silver", "#e9e9ef", ["white", "silver"]], ["black", "Black", "#222", ["black"]],
+    ["yellow", "Yellow", "#f5c400", ["yellow", "haldi"]], ["floral", "Floral", "#e8590c", ["floral", "flower", "marigold", "rose ring", "lotus"]],
+    ["neon", "Neon", "#ff3d8b", ["neon"]], ["theme", "Kids themes", "#7c5cff", ["theme", "jungle", "princess", "cocomelon", "boss baby", "kitty", "butterfly", "explorer", "rainbow", "castle", "fairy"]],
+  ];
+  let feedColour = "all";
+  const matchesColour = (g) => { if (feedColour === "all") return true; const c = COLOURS.find((x) => x[0] === feedColour); return c[3].some((w) => (g.title.toLowerCase() + " ").includes(w)); };
+  $("#colourChips").innerHTML = COLOURS.map((c) => `<button type="button" class="cchip" data-colour="${c[0]}" aria-pressed="${c[0] === "all"}">${c[2] ? `<i style="--c:${c[2]}" aria-hidden="true"></i>` : ""}${c[1]}</button>`).join("");
+  $("#colourChips").addEventListener("click", (e) => {
+    const b = e.target.closest(".cchip"); if (!b) return;
+    feedColour = b.dataset.colour; $$("#colourChips .cchip").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    feedBuilt = false; ensureFeed(); track("colour_filter", { colour: feedColour });
+  });
+
   /* ---------- Install (PWA) ---------- */
   let deferred = null;
   const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -559,14 +708,14 @@
     showSheet(`<h2 id="sheetTitle">Add to your home screen</h2>
       <ol class="howto install-steps"><li><b>1</b><span>Tap the <strong>Share</strong> button in Safari.</span></li><li><b>2</b><span>Choose <strong>Add to Home Screen</strong>.</span></li><li><b>3</b><span>Tap <strong>Add</strong>. Surprise Decor opens like an app.</span></li></ol>`, "install");
   });
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register(ROOT + "sw.js", { scope: ROOT || "./" }).catch(() => {});
 
   document.addEventListener("click", (e) => { const m = $("#occMenuWrap"); if (m.open && !m.contains(e.target)) m.open = false; });
 
   /* ---------- Start ---------- */
   document.addEventListener("langchange", () => {
     buildPkgSelect(); buildDateChips(); drawPackages(); drawSaved(); drawRecent(); drawSummary(); drawTiles();
-    if (current === "event") { const c = (location.hash.split("/")[1] || ""); renderEvent(c); }
+    if (current === "event") { const c = location.hash.startsWith("#event/") ? location.hash.split("/")[1] : START_EVENT; renderEvent(c); }
     const top = current === "ideas" ? visibleIdea() : null;
     feedBuilt = false; if (current === "ideas") { ensureFeed(); if (top) focusPhoto(top); }
   });
