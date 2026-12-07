@@ -1,7 +1,7 @@
 /* Surprise Decor Studio – offline cache: photos and fonts cached on first view; pages fresh when online */
 const PREFIX = "sds-main-";
-const CACHE = PREFIX + "v5";
-const CORE = ["./", "style.css?v=6", "app.js?v=7", "data.js?v=4", "i18n.js?v=6", "names-i18n.js?v=1", "fonts/fonts.css", "favicon.ico", "icons/icon-192.png"];
+const CACHE = PREFIX + "v6";
+const CORE = ["./", "style.css?v=7", "app.js?v=8", "data.js?v=4", "i18n.js?v=7", "names-i18n.js?v=1", "fonts/fonts.css", "favicon.ico", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));

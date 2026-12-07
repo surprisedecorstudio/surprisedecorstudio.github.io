@@ -113,7 +113,7 @@
   // links from the old single-page main site (#gallery, #faq …) open the closest page here
   const ALIAS = { gallery: "ideas", contact: "book", services: "home", how: "home", why: "home", faq: "home", reels: "home", areas: "home", testimonials: "home", addons: "packages" };
   function route() {
-    let [base, arg] = (location.hash || "#" + (document.documentElement.dataset.start || "home")).slice(1).split("/");
+    let [base, arg, arg2] = (location.hash || "#" + (document.documentElement.dataset.start || "home")).slice(1).split("/");
     if (ALIAS[base]) base = ALIAS[base];
     if (base === "package" || base === "reel") {
       if (!current) show(base === "package" ? "packages" : "home");
@@ -133,7 +133,8 @@
     if (base === "ideas" && !arg) ensureFeed();
     if (base === "packages" && arg && PCATS.some((c) => c[0] === arg)) { pcat = arg; syncPkgChips(); drawPackages(); }
     if (base === "ideas" && arg) focusPhoto(arg);
-    if (base === "book" && arg) { const p = bySlug(arg); if (p) { $("#pkgSelect").value = p.name; saveDraft(); drawSummary(); } }
+    if (base === "book" && (arg === "look" || arg === "reel") && arg2) { setLook(arg, arg2); }
+    else if (base === "book" && arg) { const p = bySlug(arg); if (p) { $("#pkgSelect").value = p.name; saveDraft(); drawSummary(); } }
   }
   window.addEventListener("hashchange", route);
   const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
@@ -251,7 +252,7 @@
         <span class="idea-cat">${esc(catName(g.cat))}</span>
         <h2 class="idea-title">${esc(g.title)}</h2>
         <div class="idea-btns">
-          <a class="btn btn-wa btn-small" target="_blank" rel="noopener" href="${wa(`Hi Surprise Decor Studio! I liked this setup: "${g.title}". Can you do something similar? Please share the price.`)}">Book this look</a>
+          <a class="btn btn-wa btn-small" href="#book/look/${photoId(g.src)}">Book this look</a>
           ${from ? `<button type="button" class="btn btn-glass btn-small idea-pk" data-cat="${g.cat}"><span>Packages from</span> ${rupees(from)}</button>` : ""}
         </div>
       </div>
@@ -450,7 +451,7 @@
     showSheet(`<h2 id="sheetTitle" class="sr-only">Instagram reel</h2>
       <div class="reel-frame"><iframe src="https://www.instagram.com/reel/${id}/embed" title="Instagram reel from Surprise Decor Studio" allowtransparency="true" allow="autoplay; encrypted-media"></iframe></div>
       <div class="sheet-acts two-acts">
-        <a class="btn btn-wa" target="_blank" rel="noopener" href="${wa(`Hi Surprise Decor Studio! I saw your reel (instagram.com/reel/${id}). Can you do a setup like this? Please share the price.`)}">Book a setup like this</a>
+        <a class="btn btn-wa" href="#book/reel/${id}">Book a setup like this</a>
         <a class="btn btn-line" target="_blank" rel="noopener" href="https://www.instagram.com/reel/${id}/">Open in Instagram</a>
       </div>`, "reel:" + id);
     track("reel_open", { id });
@@ -458,7 +459,7 @@
 
   /* ---------- Book ---------- */
   const form = $("#bookForm");
-  const SLOTS = [["morning", "Morning", "8 am – 12 pm"], ["afternoon", "Afternoon", "12 – 4 pm"], ["evening", "Evening", "4 – 8 pm"], ["night", "Night", "8 – 11 pm"]];
+  const SLOTS = [["morning", "Morning", "7 am – 12 pm"], ["afternoon", "Afternoon", "12 – 4 pm"], ["evening", "Evening", "4 – 8 pm"], ["night", "Night", "8 pm – 12 am"], ["midnight", "🎂 Midnight surprise", "12 – 2 am"]];
   const VENUES = [["Home", "🏠 Home"], ["Hotel room", "🏨 Hotel room"], ["Café / restaurant", "☕ Café / restaurant"], ["Office", "🏢 Office"], ["Banquet hall", "🏛️ Banquet hall"], ["Society / outdoor", "🌳 Society / outdoor"]];
   const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -485,14 +486,44 @@
   $("#dateChips").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (!c) return; $("#dateIn").value = c.dataset.date; syncDateChips(); saveDraft(); drawSummary(); });
   $("#slotChips").innerHTML = SLOTS.map((s) => `<label class="chip-r"><input type="radio" name="slot" value="${s[0]}" /><span><b>${s[1]}</b><small>${s[2]}</small></span></label>`).join("");
   $("#venueChips").innerHTML = VENUES.map((v) => `<label class="chip-r"><input type="radio" name="venue" value="${v[0]}" /><span>${v[1]}</span></label>`).join("");
-  $("#addonChips").innerHTML = ADDONS.map((a) => { const v = a.replace(/^\S+\s/, ""); return `<label class="chip-r"><input type="checkbox" name="addons" value="${v}" /><span>${a}</span></label>`; }).join("");
+  $("#addonChips").innerHTML = ADDONS.map((a) => { const ic = a.split(" ")[0], v = a.replace(/^\S+\s/, ""); return `<label class="hl"><input type="checkbox" name="addons" value="${v}" /><span class="hl-ring" aria-hidden="true"><span class="hl-ic">${ic}</span></span><span class="hl-name">${v}</span></label>`; }).join("");
   $("#areaSelect").innerHTML = `<option value="">Select area</option>` + AREAS.map((a) => `<option value="${a}">${a}</option>`).join("") + `<option value="Other area">Other area</option>`;
   $("#dateIn").min = iso(today);
+
+  // the look the customer picked with "Book this look" (a photo) or "Book a setup like this" (a reel)
+  let chosen = store.get("sds5-look", null);
+  const lookUrl = (id) => BASE_URL + "look/" + id + "/"; // a small page per photo, so WhatsApp shows the photo itself
+  function chosenInfo() {
+    if (!chosen) return null;
+    if (chosen.type === "reel" && REELS.includes(chosen.id)) return { kind: "Instagram reel", title: T("Instagram reel", "Instagram reel"), img: REEL_COVERS[chosen.id], link: `https://www.instagram.com/reel/${chosen.id}/`, change: "#home" };
+    const g = GALLERY.find((x) => photoId(x.src) === chosen.id);
+    return g ? { kind: "photo", title: g.title, img: thumb(g.src), link: lookUrl(chosen.id), change: "#ideas/" + chosen.id, cat: g.cat } : null;
+  }
+  function drawLook() {
+    const box = $("#lookPick"), c = chosenInfo();
+    box.hidden = !c;
+    $("#pkgLabel").hidden = !!c; // the photo already says what they want
+    if (!c) { box.innerHTML = ""; return; }
+    box.innerHTML = `<img src="${c.img}" alt="" width="72" height="90" />
+      <div class="lp-body"><p class="lp-k">${c.kind === "photo" ? "The look you chose" : "The reel you chose"}</p><p class="lp-t">${esc(c.title)}</p>
+      <a class="lp-change" href="${c.change}">${c.kind === "photo" ? "Choose another look" : "See more"}</a></div>
+      <button type="button" class="lp-x" id="lpRemove" aria-label="${T("Remove this look", "Remove this look")}">✕</button>`;
+    $("#lpRemove").addEventListener("click", () => { chosen = null; store.set("sds5-look", null); drawLook(); drawSummary(); });
+    refresh(box);
+  }
+  function setLook(type, id) {
+    chosen = { type, id }; store.set("sds5-look", chosen);
+    const c = chosenInfo();
+    if (c && c.cat && !$("#pkgSelect").value) { /* leave the package empty: the photo says what they want */ }
+    $("#sentPanel").hidden = true; form.hidden = false;
+    drawLook(); drawSummary();
+    track("book_look", { type, id });
+  }
 
   function readForm() {
     const f = form.elements;
     return {
-      pkg: f.pkg.value, date: f.date.value, slot: (form.querySelector("[name=slot]:checked") || {}).value || "",
+      pkg: f.pkg.value, date: f.date.value, time: f.time.value, slot: (form.querySelector("[name=slot]:checked") || {}).value || "",
       area: f.area.value, venue: (form.querySelector("[name=venue]:checked") || {}).value || "",
       backdrop: f.backdrop.value, addons: $$("[name=addons]:checked", form).map((x) => x.value),
       name: f.name.value, phone: f.phone.value, notes: f.notes.value,
@@ -504,7 +535,7 @@
     const f = form.elements;
     if (d.pkg) f.pkg.value = d.pkg;
     if (d.date && d.date >= iso(today)) f.date.value = d.date;
-    ["area", "backdrop", "name", "phone", "notes"].forEach((k) => { if (d[k]) f[k].value = d[k]; });
+    ["area", "backdrop", "name", "phone", "notes", "time"].forEach((k) => { if (d[k]) f[k].value = d[k]; });
     if (d.slot) { const r = form.querySelector(`[name=slot][value="${d.slot}"]`); if (r) r.checked = true; }
     if (d.venue) { const r = form.querySelector(`[name=venue][value="${d.venue}"]`); if (r) r.checked = true; }
     (d.addons || []).forEach((a) => { const c = form.querySelector(`[name=addons][value="${a}"]`); if (c) c.checked = true; });
@@ -530,46 +561,57 @@
     const p = PACKAGES.find((x) => x.name === d.pkg);
     const loc = { hi: "hi-IN", gu: "gu-IN" }[lang()] || "en-IN";
     const slot = SLOTS.find((s) => s[0] === d.slot);
+    const c = chosenInfo();
     const rows = [
-      [T("Package", "Package"), d.pkg ? (d.pkg === "Something else" ? T("Something else / my own idea", "Something else / my own idea") : d.pkg) : ""],
-      [T("Date", "Date"), d.date ? prettyDate(d.date, loc) + (slot ? ", " + T(slot[1], slot[1]).toLowerCase() : "") : ""],
-      [T("Area", "Area"), d.area ? T(d.area, d.area) + (d.venue ? " · " + T(d.venue, d.venue) : "") : ""],
+      [T("Look", "Look"), c ? T(c.title, c.title) : ""],
+      [T("Package", "Package"), d.pkg ? (d.pkg === "Something else" ? T("Something else / my own idea", "Something else / my own idea") : T(d.pkg, d.pkg)) : ""],
+      [T("Date", "Date"), d.date ? prettyDate(d.date, loc) + (slot ? ", " + T(slot[1], slot[1]).replace(/^🎂 /, "").toLowerCase() : "") + (d.time ? " · " + d.time : "") : ""],
+      [T("Area", "Area"), d.area ? T(d.area, d.area) + (d.venue ? " · " + T(d.venue, d.venue) : "") : d.venue ? T(d.venue, d.venue) : ""],
       [T("Backdrop", "Backdrop"), d.backdrop.trim()],
       [T("Add-ons", "Add-ons"), d.addons.map((a) => T(a, a)).join(", ")],
       [T("Saved looks", "Saved looks"), looksList().length ? String(looksList().length) : ""],
     ];
+    $("#midHint").hidden = d.slot !== "midnight";
     $("#summary").innerHTML = `<p class="sum-h">Your booking</p>
-      <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd${v ? "" : ' class="empty"'}>${v ? esc(v) : "—"}</dd>`).join("")}</dl>
+      <dl>${rows.filter(([k, v], i) => v || i === 2).map(([k, v]) => `<dt>${esc(k)}</dt><dd${v ? "" : ' class="empty"'}>${v ? esc(v) : "—"}</dd>`).join("")}</dl>
       ${p && p.price ? `<p class="sum-total"><span>Starting from</span> <strong>${rupees(p.price)}</strong></p>` : ""}
       <p class="muted small">Add-on prices and the final total are confirmed on WhatsApp.</p>`;
     refresh($("#summary"));
   }
-  form.addEventListener("input", () => { syncDateChips(); saveDraft(); drawSummary(); });
+  form.addEventListener("input", () => { $("#formError").textContent = ""; syncDateChips(); saveDraft(); drawSummary(); });
   form.addEventListener("change", () => { syncDateChips(); saveDraft(); drawSummary(); });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    const d = readForm();
+    const d = readForm(), c = chosenInfo();
     const err = $("#formError");
     $$(".invalid", form).forEach((x) => x.classList.remove("invalid"));
-    const miss = ["pkg", "date", "area", "name", "phone"].filter((k) => !String(d[k] || "").trim());
+    const miss = [];
+    if (!c && !d.pkg) miss.push("pkg");
+    if (!d.date) miss.push("date");
     miss.forEach((k) => form.elements[k].classList.add("invalid"));
-    if (miss.length) { err.textContent = T("form.required", "Please fill in all the required details (*)."); form.elements[miss[0]].focus(); return; }
-    if (!/^[6-9]\d{9}$/.test(d.phone.trim())) { err.textContent = T("form.phone", "Please enter a valid 10-digit mobile number."); form.elements.phone.classList.add("invalid"); form.elements.phone.focus(); return; }
+    if (miss.length) {
+      err.textContent = miss.length === 2 ? T("form.needed", "Please choose what you'd like and the date.") : miss[0] === "date" ? T("form.date", "Please pick the date.") : T("form.what", "Please choose a package, or tap Book this look on a photo.");
+      form.elements[miss[0]].focus(); return;
+    }
+    if (d.phone.trim() && !/^[6-9]\d{9}$/.test(d.phone.trim())) { err.textContent = T("form.phone", "Please enter a valid 10-digit mobile number."); form.elements.phone.classList.add("invalid"); form.elements.phone.focus(); return; }
     err.textContent = "";
     const p = PACKAGES.find((x) => x.name === d.pkg);
     const slot = SLOTS.find((s) => s[0] === d.slot);
-    const lines = ["Hi Surprise Decor Studio! I'd like to book a decoration:",
-      `For: ${d.pkg === "Something else" ? "My own idea" : d.pkg}` + (p && p.price ? ` (starting ${rupees(p.price)})` : ""),
-      `Date: ${prettyDate(d.date, "en-IN")}` + (slot ? ` – ${slot[1]} (${slot[2]})` : ""),
-      `Area: ${d.area}` + (d.venue ? ` – ${d.venue}` : "")];
-    if (d.backdrop.trim()) lines.push(`Name on backdrop: ${d.backdrop.trim()}`);
+    const lines = ["Hi Surprise Decor Studio! I'd like to book a decoration:"];
+    if (c) lines.push(c.kind === "photo" ? `Look: ${c.title}` : "Like this reel:", c.link);
+    if (d.pkg) lines.push(`Package: ${d.pkg === "Something else" ? "My own idea" : d.pkg}` + (p && p.price ? ` (starting ${rupees(p.price)})` : ""));
+    lines.push(`Date: ${prettyDate(d.date, "en-IN")}` + (slot ? ` – ${slot[1].replace(/^🎂 /, "")} (${slot[2]})` : "") + (d.time ? ` – at ${d.time}` : ""));
+    if (d.area) lines.push(`Area: ${d.area}` + (d.venue ? ` – ${d.venue}` : ""));
+    else if (d.venue) lines.push(`Place: ${d.venue}`);
     if (d.addons.length) lines.push(`Add-ons: ${d.addons.join(", ")}`);
-    lines.push(`Name: ${d.name.trim()}`, `Phone: ${d.phone.trim()}`);
+    if (d.backdrop.trim()) lines.push(`Name on backdrop: ${d.backdrop.trim()}`);
+    if (d.name.trim()) lines.push(`Name: ${d.name.trim()}`);
+    if (d.phone.trim()) lines.push(`Phone: ${d.phone.trim()}`);
     if (d.notes.trim()) lines.push(`Note: ${d.notes.trim()}`);
-    const looks = looksList();
-    if (looks.length) lines.push("Looks I liked:", ...looks.map((g) => `– ${g.title} (${BASE_URL}#ideas/${photoId(g.src)})`));
+    const looks = looksList().filter((g) => !c || photoId(g.src) !== chosen.id);
+    if (looks.length) lines.push("Other looks I liked:", ...looks.map((g) => `– ${g.title}: ${lookUrl(photoId(g.src))}`));
     const url = wa(lines.join("\n"));
-    track("booking_submit", { pkg: d.pkg, looks: looks.length });
+    track("booking_submit", { pkg: d.pkg, look: c ? chosen.id : "", looks: looks.length });
     window.open(url, "_blank", "noopener");
     $("#sentAgain").href = url;
     form.hidden = true; $("#sentPanel").hidden = false; $("#sentPanel").focus();
@@ -763,12 +805,12 @@
 
   /* ---------- Start ---------- */
   document.addEventListener("langchange", () => {
-    buildPkgSelect(); buildDateChips(); drawPackages(); drawSaved(); drawRecent(); drawSummary(); drawTiles();
+    buildPkgSelect(); buildDateChips(); drawPackages(); drawSaved(); drawRecent(); drawSummary(); drawTiles(); drawLook();
     if (current === "event") { const c = location.hash.startsWith("#event/") ? location.hash.split("/")[1] : START_EVENT; renderEvent(c); }
     const top = current === "ideas" ? visibleIdea() : null;
     feedBuilt = false; if (current === "ideas") { ensureFeed(); if (top) focusPhoto(top); }
   });
-  buildPkgSelect(); buildDateChips(); loadDraft(); syncDateChips(); syncPkgChips();
+  buildPkgSelect(); buildDateChips(); loadDraft(); syncDateChips(); syncPkgChips(); drawLook();
   drawPackages(); drawSaved(); drawRecent(); drawSummary(); drawTiles();
   route();
   if (window.I18N) window.I18N.init();

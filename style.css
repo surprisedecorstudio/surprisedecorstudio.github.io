@@ -582,3 +582,32 @@ html[lang="hi"] h1, html[lang="gu"] h1 { line-height: 1.3; }
 #copyLink { margin-top: 1rem; }
 .install-steps span { color: var(--ink); line-height: 1.45; }
 .install-steps strong { display: inline; }
+
+/* ===== Booking: chosen look, add-on highlights, midnight ===== */
+.look-pick { display: grid; grid-template-columns: 72px 1fr auto; gap: 0.8rem; align-items: center; padding: 0.7rem; border-radius: 18px; background: #fff; border: 1.5px solid var(--indigo); box-shadow: 4px 4px 0 var(--gold); }
+.look-pick img { width: 72px; height: 90px; object-fit: cover; border-radius: 12px; }
+.lp-k { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+.lp-t { font-weight: 800; line-height: 1.25; }
+.lp-change { font-size: 0.9rem; color: var(--indigo); font-weight: 700; }
+.lp-x { align-self: start; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--surface); }
+#pkgLabel.optional::after { content: ""; }
+#slotChips label:last-child { grid-column: 1 / -1; }
+#slotChips label:last-child span { background: #fff6e0; }
+.mid-hint { font-size: 0.92rem; background: #fff6e0; border-radius: 12px; padding: 0.5rem 0.75rem; margin-top: -0.2rem; }
+.time-pick input { max-width: 200px; }
+.addon-hl { display: flex; gap: 0.9rem; overflow-x: auto; scrollbar-width: none; padding: 0.2rem 0.1rem 0.4rem; }
+.addon-hl::-webkit-scrollbar { display: none; }
+.hl { position: relative; display: grid !important; justify-items: center; gap: 0.3rem; width: 74px; flex: 0 0 auto; font-weight: 500 !important; cursor: pointer; }
+.hl input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.hl-ring { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; padding: 3px; background: var(--line); }
+.hl-ic { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #fff; font-size: 1.7rem; border: 3px solid #fff; }
+.hl-name { font-size: 0.8rem; text-align: center; line-height: 1.15; }
+.hl input:checked + .hl-ring { background: conic-gradient(from 200deg, var(--gold), var(--pink), var(--indigo), var(--gold)); }
+.hl input:checked + .hl-ring .hl-ic { background: #fff6e0; }
+.hl input:checked + .hl-ring::after { content: "✓"; position: absolute; top: 0; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--wa); color: #fff; font-size: 0.8rem; font-weight: 800; display: grid; place-items: center; }
+.hl input:focus-visible + .hl-ring { outline: 3px solid var(--indigo); outline-offset: 2px; }
+.fs legend small, label small { font-weight: 400; color: var(--muted); }
+@media (min-width: 1024px) {
+  .form > .look-pick { grid-column: 1; }
+  .addon-hl { flex-wrap: wrap; overflow: visible; }
+}
