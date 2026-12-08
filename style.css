@@ -83,7 +83,7 @@ details { border-bottom: 1px solid var(--line); }
 summary { list-style: none; padding: 0.85rem 2rem 0.85rem 0; font-weight: 600; position: relative; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: "+"; position: absolute; right: 0.2rem; top: 0.7rem; font-size: 1.4rem; color: var(--indigo); }
-details[open] summary::after { content: "−"; }
+details[open] > summary::after { content: "−"; }
 details p { color: var(--muted); padding-bottom: 0.9rem; }
 .contact-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 1.8rem 0 1rem; }
 .c-tile { display: grid; justify-items: center; gap: 0.2rem; padding: 0.8rem 0.4rem; border-radius: 16px; background: var(--surface); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
@@ -611,3 +611,16 @@ html[lang="hi"] h1, html[lang="gu"] h1 { line-height: 1.3; }
   .form > .look-pick { grid-column: 1; }
   .addon-hl { flex-wrap: wrap; overflow: visible; }
 }
+
+/* questions & prices, Google links */
+.ev-faq { padding: 0 1.1rem; }
+.faq-prices { list-style: none; padding: 0 0 0.6rem; margin: 0; display: grid; gap: 0.35rem; }
+.faq-prices li { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); }
+.faq-prices b { color: var(--ink); white-space: nowrap; font-weight: 700; }
+.faq-prices small { font-weight: 400; color: var(--muted); }
+.feed-done:has(.feed-faq) { height: auto; min-height: 100%; }
+.feed-faq { width: 100%; max-width: 520px; text-align: left; background: #fff; color: var(--ink); border-radius: 16px; padding: 0 1rem; border: 0; }
+.feed-faq > summary { padding-left: 0; }
+.feed-faq .faq { columns: auto; }
+.g-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
+.foot-links a { color: var(--muted); }

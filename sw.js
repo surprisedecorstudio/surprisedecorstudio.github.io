@@ -1,7 +1,7 @@
 /* Surprise Decor Studio – offline cache: photos and fonts cached on first view; pages fresh when online */
 const PREFIX = "sds-main-";
-const CACHE = PREFIX + "v6";
-const CORE = ["./", "style.css?v=7", "app.js?v=8", "data.js?v=4", "i18n.js?v=7", "names-i18n.js?v=1", "fonts/fonts.css", "favicon.ico", "icons/icon-192.png"];
+const CACHE = PREFIX + "v7";
+const CORE = ["./", "style.css?v=8", "app.js?v=9", "data.js?v=4", "i18n.js?v=8", "names-i18n.js?v=1", "fonts/fonts.css", "favicon.ico", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -15,7 +15,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  if (/^\/(version-|copy-|surprise-decor-studio)/.test(url.pathname)) return; // the saved versions live on the same address; leave them alone
+  if (/^\/(version-|copy-|surprise-decor-studio|preview)/.test(url.pathname)) return; // the saved versions live on the same address; leave them alone
   const put = (res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; };
   if (/\.(webp|jpe?g|png|woff2|ico)$/.test(url.pathname)) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then(put)));

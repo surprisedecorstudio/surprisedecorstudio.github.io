@@ -171,6 +171,21 @@
     refresh($("#occTiles")); refresh($("#occMenu"));
   }
   const NP_PRESET = { birthday: "Happy Birthday", anniversary: "Happy Anniversary", couples: "Will You Marry Me?", baby: "Welcome Baby" };
+  /* Questions & prices for one occasion: shown on the laptop event page and folded at the end of the phone feed */
+  const FAQ_Q = { birthday: "How much does birthday decoration cost in Ahmedabad?", anniversary: "How much does anniversary decoration cost in Ahmedabad?",
+    couples: "How much does proposal and romantic room decoration cost in Ahmedabad?", baby: "How much does baby shower and naming ceremony decoration cost in Ahmedabad?",
+    haldi: "How much does haldi and mehndi decoration cost in Ahmedabad?", pooja: "How much does Navratri and Ganpati decoration cost in Ahmedabad?",
+    custom: "How much does office celebration decoration cost in Ahmedabad?" };
+  function faqItems(cat) {
+    const pk = PACKAGES.filter((p) => p.category === cat);
+    const night = ["birthday", "anniversary", "couples"].includes(cat);
+    return `<details><summary>${FAQ_Q[cat]}</summary><ul class="faq-prices">${pk.map((p) => `<li><span>${esc(p.name)}</span> <b>${priceHTML(p)}</b></li>`).join("")}</ul>
+      <p>Only the date is needed. Add whatever else you know, and we'll reply on WhatsApp with the design and final price.</p></details>
+      <details><summary>Where do you set up the decoration?</summary><p>At your home, hotel room, banquet hall or office, anywhere in Ahmedabad and Gandhinagar.</p></details>
+      ${night ? `<details><summary>Can you do a midnight surprise?</summary><p>Yes. Choose the 12 – 2 am slot when you book. Our team works 24 hours.</p></details>` : ""}
+      <details><summary>Which areas do you cover?</summary><p class="faq-areas">${esc(AREAS.join(", "))}</p></details>
+      <details><summary>How do I book?</summary><p>Tap Book this look on any photo or pick a package, choose your date and time, and send the details on WhatsApp.</p></details>`;
+  }
   function renderEvent(cat) {
     const e = EVENTS.find((x) => x.id === cat);
     if (!e) return false;
@@ -203,6 +218,8 @@
       ${photos.length ? `<h2 class="ev-h">Real setups by our team</h2>
       <ul class="ev-photos">${photos.slice(0, 12).map((g) => `<li><a href="#ideas/${photoId(g.src)}"><img src="${thumb(g.src)}" alt="${esc(g.title)}" loading="lazy" width="440" height="550" /></a></li>`).join("")}</ul>
       ${photos.length > 12 ? `<p class="center"><button type="button" class="btn btn-line" id="evAll">${T("See all {n} photos", "See all {n} photos").replace("{n}", photos.length)}</button></p>` : ""}` : ""}
+      <h2 class="ev-h">Questions &amp; prices</h2>
+      <div class="faq ev-faq">${faqItems(cat)}</div>
       <h2 class="ev-h">Other occasions</h2>
       <ul class="ev-others">${EVENTS.filter((x) => x.id !== cat).map((x) => `<li style="--occ: ${x.col}"><a href="${evHref(x.id)}"><span aria-hidden="true">${x.icon}</span> ${esc(x.name)}</a></li>`).join("")}</ul>`;
     $("#evToPk").addEventListener("click", () => $("#evPk").scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -270,7 +287,7 @@
     feedShown += next.length;
     feed.insertAdjacentHTML("beforeend", feedShown < feedItems.length
       ? `<div class="feed-end" aria-hidden="true"></div>`
-      : `<div class="feed-done"><p>${feedItems.length ? "That's all for now." : "No photos in this colour yet. Try another colour."}</p><a class="btn btn-wa" target="_blank" rel="noopener" href="https://www.instagram.com/surprise_decor_studio_amd/">See more on Instagram</a></div>`);
+      : `<div class="feed-done"><p>${feedItems.length ? "That's all for now." : "No photos in this colour yet. Try another colour."}</p><a class="btn btn-wa" target="_blank" rel="noopener" href="https://www.instagram.com/surprise_decor_studio_amd/">See more on Instagram</a>${feedCat !== "all" && FAQ_Q[feedCat] ? `<details class="feed-faq"><summary>Questions &amp; prices</summary><div class="faq">${faqItems(feedCat)}</div></details>` : ""}</div>`);
     refresh(feed);
     const end = $(".feed-end", feed);
     if (end && io) io.observe(end);
